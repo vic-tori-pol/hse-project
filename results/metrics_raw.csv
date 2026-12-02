@@ -1,0 +1,3 @@
+experiment,model,protocol,seed,threshold,n_test,balance,roc_auc,pr_auc,f1,eer,fnr_at_fpr_1pct,fpr_at_fnr_10pct,accuracy,note
+E3_cnn,resnet18_pretrained,P1_random,42,0.39888,556,0.57554,0.47509,0.56063,0.72914,0.53782,0.99062,1.0,0.57374,утечка исходников: 0.0%
+E3_cnn,resnet18_pretrained,P2_group_doc,42,0.49678,550,0.54182,0.49088,0.53843,0.70296,0.49466,0.98993,1.0,0.54364,утечка исходников: 0.0%

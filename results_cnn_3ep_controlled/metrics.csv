@@ -1,0 +1,8 @@
+experiment,model,protocol,seed,threshold,n_test,balance,roc_auc,pr_auc,f1,eer,fnr_at_fpr_1pct,fpr_at_fnr_10pct,accuracy,note
+E3_cnn,resnet18_pretrained,P1_random,42,0.45653,556,0.57554,0.45196,0.54572,0.72727,0.52521,0.99375,1.0,0.57374,утечка исходников: 0.0%
+E3_cnn,resnet18_pretrained,P2_group_doc,42,0.47779,550,0.54182,0.49835,0.55304,0.70283,0.49268,0.97987,1.0,0.54182,утечка исходников: 0.0%
+E3_cnn,resnet18_pretrained,P3_loco_3countries,42,0.41146,664,0.54819,0.49489,0.55209,0.70817,0.50304,0.98352,1.0,0.54819,утечка исходников: 0.0%
+E6_transfer,resnet18_templates,P4_cross_domain,42,0.47779,588,0.0,nan,0.0,0.0,nan,nan,nan,0.0,"модель на шаблонах, тест на кадрах камеры (без дообучения)"
+E6_transfer,resnet18_finetuned,P5_finetune_camera,42,inf,588,0.0,nan,0.0,0.0,nan,nan,nan,1.0,дообучение на 20% кадров камеры
+E6_transfer,controlled_templates,P4_cross_domain,42,0.47779,1047,0.44126,0.45914,0.4373,0.61233,0.52817,0.98268,1.0,0.44126,"модель на шаблонах -> тест на кадрах камеры, без дообучения"
+E6_transfer,controlled_finetuned,P5_finetune_camera,42,0.42481,1047,0.44126,0.91399,0.90815,0.80285,0.1729,0.55628,1.0,0.84145,дообучение на 20 % кадров камеры

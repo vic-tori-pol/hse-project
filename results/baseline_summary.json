@@ -1,0 +1,56 @@
+{
+  "P1_random": {
+    "balance": 0.57554,
+    "roc_auc": 1.0,
+    "pr_auc": 1.0,
+    "f1": 1.0,
+    "eer": 0.0,
+    "fnr_at_fpr_1pct": 0.0,
+    "fpr_at_fnr_10pct": 1.0,
+    "accuracy": 1.0,
+    "leak_rate": 0.0,
+    "threshold": 0.9999177779572515,
+    "confusion": {
+      "tp": 320,
+      "fp": 0,
+      "fn": 0,
+      "tn": 236
+    }
+  },
+  "P2_group_doc": {
+    "balance": 0.54182,
+    "roc_auc": 1.0,
+    "pr_auc": 1.0,
+    "f1": 1.0,
+    "eer": 0.0,
+    "fnr_at_fpr_1pct": 0.0,
+    "fpr_at_fnr_10pct": 1.0,
+    "accuracy": 1.0,
+    "leak_rate": 0.0,
+    "threshold": 0.9999195072568119,
+    "confusion": {
+      "tp": 298,
+      "fp": 0,
+      "fn": 0,
+      "tn": 252
+    }
+  },
+  "P3_loco_3countries": {
+    "balance": 0.54819,
+    "roc_auc": 1.0,
+    "pr_auc": 1.0,
+    "f1": 1.0,
+    "eer": 0.0,
+    "fnr_at_fpr_1pct": 0.0,
+    "fpr_at_fnr_10pct": 1.0,
+    "accuracy": 1.0,
+    "leak_rate": 0.0,
+    "threshold": 0.9999102903850728,
+    "confusion": {
+      "tp": 364,
+      "fp": 0,
+      "fn": 0,
+      "tn": 300
+    }
+  }
+}

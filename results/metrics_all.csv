@@ -1,0 +1,65 @@
+run,experiment,model,protocol,seed,threshold,n_test,balance,roc_auc,pr_auc,f1,eer,fnr_at_fpr_1pct,fpr_at_fnr_10pct,accuracy,note
+baseline_raw,E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P1_random,42,0.9999177779572515,556,0.57554,1.0,1.0,1.0,0.0,0.0,1.0,1.0,утечка исходников в train: 0.0%
+baseline_raw,E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P2_group_doc,42,0.9999195072568119,550,0.54182,1.0,1.0,1.0,0.0,0.0,1.0,1.0,утечка исходников в train: 0.0%
+baseline_raw,E2_control_logreg,LogReg(standardized features),P2_group_doc,42,,550,0.54182,1.0,1.0,1.0,0.0,0.0,1.0,1.0,контрольная простая модель на ручных признаках
+baseline_raw,E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P3_loco_3countries,42,0.9999102903850728,664,0.54819,1.0,1.0,1.0,0.0,0.0,1.0,1.0,утечка исходников в train: 0.0%
+baseline_controlled,E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P1_random,42,0.4867672489229717,556,0.57554,0.99992,0.99994,0.99532,0.00524,0.0,1.0,0.9946,утечка исходников в train: 0.0%
+baseline_controlled,E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P2_group_doc,42,0.9229937971028861,550,0.54182,0.99767,0.99797,0.95321,0.01465,0.07718,1.0,0.95091,утечка исходников в train: 0.0%
+baseline_controlled,E2_control_logreg,LogReg(standardized features),P2_group_doc,42,,550,0.54182,0.92649,0.93953,0.48485,0.14754,0.65436,1.0,0.62909,контрольная простая модель на ручных признаках
+baseline_controlled,E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P3_loco_3countries,42,0.8183194970247303,664,0.54819,0.80677,0.84853,0.70668,0.33592,0.6456,1.0,0.6762,утечка исходников в train: 0.0%
+baseline_camera,E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P1_random,42,0.9201518893362765,327,0.44954,0.99286,0.99093,0.92473,0.03367,0.2585,1.0,0.93578,утечка исходников в train: 0.0%
+baseline_camera,E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P2_group_doc,42,0.9993214168293119,327,0.44343,0.9848,0.9714,0.28235,0.05506,0.54483,1.0,0.62691,утечка исходников в train: 0.0%
+baseline_camera,E2_control_logreg,LogReg(standardized features),P2_group_doc,42,,327,0.44343,0.96768,0.96198,0.77869,0.09773,0.36552,1.0,0.83486,контрольная простая модель на ручных признаках
+baseline_camera,E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P3_loco_3countries,42,0.9769710593378917,447,0.36242,0.92259,0.88095,0.58369,0.1627,0.58642,1.0,0.783,утечка исходников в train: 0.0%
+cnn_8ep_controlled,E3_cnn,resnet18_pretrained,P1_random,42,0.28569,556,0.57554,0.89138,0.91748,0.82353,0.21586,0.60313,1.0,0.79496,утечка исходников: 0.0%
+cnn_8ep_controlled,E3_cnn,resnet18_pretrained,P2_group_doc,42,0.32886,550,0.54182,0.98229,0.9854,0.91711,0.07263,0.19799,1.0,0.91455,утечка исходников: 0.0%
+cnn_8ep_controlled,E3_cnn,resnet18_pretrained,P3_loco_3countries,42,0.40882,664,0.54819,0.51246,0.54567,0.67028,0.47901,1.0,1.0,0.54217,утечка исходников: 0.0%
+cnn_8ep_controlled,E6_transfer,resnet18_templates,P4_cross_domain,42,0.32886,1047,0.44126,0.43078,0.40712,0.56407,0.55204,0.98918,1.0,0.41834,"модель на шаблонах, тест на кадрах камеры (без дообучения)"
+cnn_8ep_controlled,E6_transfer,resnet18_finetuned,P5_finetune_camera,42,0.96726,1047,0.44126,0.96872,0.96533,0.57187,0.09377,0.29654,1.0,0.73543,дообучение на 20% кадров камеры
+cnn_3ep_controlled,E3_cnn,resnet18_pretrained,P1_random,42,0.45653,556,0.57554,0.45196,0.54572,0.72727,0.52521,0.99375,1.0,0.57374,утечка исходников: 0.0%
+cnn_3ep_controlled,E3_cnn,resnet18_pretrained,P2_group_doc,42,0.47779,550,0.54182,0.49835,0.55304,0.70283,0.49268,0.97987,1.0,0.54182,утечка исходников: 0.0%
+cnn_3ep_controlled,E3_cnn,resnet18_pretrained,P3_loco_3countries,42,0.41146,664,0.54819,0.49489,0.55209,0.70817,0.50304,0.98352,1.0,0.54819,утечка исходников: 0.0%
+cnn_3ep_controlled,E6_transfer,resnet18_templates,P4_cross_domain,42,0.47779,588,0.0,nan,0.0,0.0,nan,nan,nan,0.0,"модель на шаблонах, тест на кадрах камеры (без дообучения)"
+cnn_3ep_controlled,E6_transfer,resnet18_finetuned,P5_finetune_camera,42,inf,588,0.0,nan,0.0,0.0,nan,nan,nan,1.0,дообучение на 20% кадров камеры
+cnn_3ep_controlled,E6_transfer,controlled_templates,P4_cross_domain,42,0.47779,1047,0.44126,0.45914,0.4373,0.61233,0.52817,0.98268,1.0,0.44126,"модель на шаблонах -> тест на кадрах камеры, без дообучения"
+cnn_3ep_controlled,E6_transfer,controlled_finetuned,P5_finetune_camera,42,0.42481,1047,0.44126,0.91399,0.90815,0.80285,0.1729,0.55628,1.0,0.84145,дообучение на 20 % кадров камеры
+cnn_3ep_raw,E3_cnn,resnet18_pretrained,P1_random,42,0.39888,556,0.57554,0.47509,0.56063,0.72914,0.53782,0.99062,1.0,0.57374,утечка исходников: 0.0%
+cnn_3ep_raw,E3_cnn,resnet18_pretrained,P2_group_doc,42,0.49678,550,0.54182,0.49088,0.53843,0.70296,0.49466,0.98993,1.0,0.54364,утечка исходников: 0.0%
+cnn_3ep_raw,E3_cnn,resnet18_pretrained,P3_loco_3countries,42,0.44847,664,0.54819,0.49996,0.55543,0.7076,0.49088,0.98901,1.0,0.54819,утечка исходников: 0.0%
+cnn_3ep_raw,E6_transfer,resnet18_templates,P4_cross_domain,42,0.49678,1047,0.44126,0.64832,0.56089,0.61233,0.37333,0.99351,1.0,0.44126,"модель на шаблонах, тест на кадрах камеры (без дообучения)"
+cnn_3ep_raw,E6_transfer,resnet18_finetuned,P5_finetune_camera,42,0.42487,1047,0.44126,0.92783,0.90901,0.76596,0.15097,0.80736,1.0,0.82139,дообучение на 20% кадров камеры
+cnn_8ep_raw,E3_cnn,resnet18_pretrained,P1_random,42,0.11085,556,0.57554,0.64889,0.70896,0.74936,0.40651,0.93125,1.0,0.64748,утечка исходников: 0.0%
+cnn_8ep_raw,E3_cnn,resnet18_pretrained,P2_group_doc,42,0.24998,550,0.54182,0.81062,0.84129,0.77017,0.28013,0.81879,1.0,0.72545,утечка исходников: 0.0%
+cnn_8ep_raw,E3_cnn,resnet18_pretrained,P3_loco_3countries,42,0.16244,664,0.54819,0.50313,0.53656,0.70817,0.49696,1.0,1.0,0.54819,утечка исходников: 0.0%
+cnn_8ep_raw,E6_transfer,resnet18_templates,P4_cross_domain,42,0.24998,1047,0.44126,0.50983,0.45952,0.60231,0.49097,0.99134,1.0,0.44126,"модель на шаблонах, тест на кадрах камеры (без дообучения)"
+cnn_8ep_raw,E6_transfer,resnet18_finetuned,P5_finetune_camera,42,0.94674,1047,0.44126,0.96227,0.95761,0.65217,0.11462,0.31169,1.0,0.77077,дообучение на 20% кадров камеры
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_clean_0,42,0.9607160634024923,550,0.54182,0.99828,0.99849,0.9727,0.02396,0.05705,1.0,0.97091,искажение clean 0
+robustness,E5_robustness,resnet18,P2_group_doc_clean_0,42,0.32885587215423584,550,0.54182,0.97584,0.98147,0.91966,0.08331,0.17114,1.0,0.91455,искажение clean 0
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_jpeg_95,42,0.9607160634024923,550,0.54182,0.55822,0.62771,0.53259,0.42905,0.97987,1.0,0.54364,искажение jpeg 95
+robustness,E5_robustness,resnet18,P2_group_doc_jpeg_95,42,0.32885587215423584,550,0.54182,0.94499,0.95655,0.88387,0.13457,0.40604,1.0,0.86909,искажение jpeg 95
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_jpeg_85,42,0.9607160634024923,550,0.54182,0.54643,0.61874,0.44685,0.47299,0.9396,1.0,0.53636,искажение jpeg 85
+robustness,E5_robustness,resnet18,P2_group_doc_jpeg_85,42,0.32885587215423584,550,0.54182,0.93444,0.94513,0.87421,0.13625,0.53356,1.0,0.85455,искажение jpeg 85
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_jpeg_75,42,0.9607160634024923,550,0.54182,0.55594,0.59385,0.70616,0.4437,0.98993,1.0,0.54909,искажение jpeg 75
+robustness,E5_robustness,resnet18,P2_group_doc_jpeg_75,42,0.32885587215423584,550,0.54182,0.87179,0.90072,0.78286,0.20186,0.58389,1.0,0.72364,искажение jpeg 75
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_jpeg_60,42,0.9607160634024923,550,0.54182,0.57715,0.60611,0.70283,0.42737,1.0,1.0,0.54182,искажение jpeg 60
+robustness,E5_robustness,resnet18,P2_group_doc_jpeg_60,42,0.32885587215423584,550,0.54182,0.81139,0.86238,0.73984,0.27815,0.60067,1.0,0.65091,искажение jpeg 60
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_jpeg_45,42,0.9607160634024923,550,0.54182,0.57173,0.60445,0.70283,0.41273,0.96644,1.0,0.54182,искажение jpeg 45
+robustness,E5_robustness,resnet18,P2_group_doc_jpeg_45,42,0.32885587215423584,550,0.54182,0.76349,0.83937,0.70064,0.33277,0.63087,1.0,0.57273,искажение jpeg 45
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_jpeg_30,42,0.9607160634024923,550,0.54182,0.47039,0.52613,0.70283,0.56164,1.0,1.0,0.54182,искажение jpeg 30
+robustness,E5_robustness,resnet18,P2_group_doc_jpeg_30,42,0.32885587215423584,550,0.54182,0.64085,0.70949,0.70171,0.40174,0.88591,1.0,0.55636,искажение jpeg 30
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_blur_1,42,0.9607160634024923,550,0.54182,0.56112,0.57492,0.74529,0.47467,0.98658,1.0,0.63091,искажение blur 1
+robustness,E5_robustness,resnet18,P2_group_doc_blur_1,42,0.32885587215423584,550,0.54182,0.97559,0.98161,0.89873,0.07995,0.25168,1.0,0.88364,искажение blur 1
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_blur_2,42,0.9607160634024923,550,0.54182,0.57417,0.60559,0.70283,0.44736,0.98993,1.0,0.54182,искажение blur 2
+robustness,E5_robustness,resnet18,P2_group_doc_blur_2,42,0.32885587215423584,550,0.54182,0.95034,0.96158,0.83918,0.10894,0.37919,1.0,0.8,искажение blur 2
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_blur_3,42,0.9607160634024923,550,0.54182,0.56667,0.5688,0.70283,0.48703,0.99664,1.0,0.54182,искажение blur 3
+robustness,E5_robustness,resnet18,P2_group_doc_blur_3,42,0.32885587215423584,550,0.54182,0.89107,0.91472,0.76585,0.20552,0.55369,1.0,0.67091,искажение blur 3
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_noise_5,42,0.9607160634024923,550,0.54182,0.53336,0.58742,0.18659,0.49298,0.96644,1.0,0.49273,искажение noise 5
+robustness,E5_robustness,resnet18,P2_group_doc_noise_5,42,0.32885587215423584,550,0.54182,0.94764,0.95985,0.86542,0.14358,0.38591,1.0,0.85636,искажение noise 5
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_noise_10,42,0.9607160634024923,550,0.54182,0.5522,0.57363,0.0,0.45102,0.98322,1.0,0.45818,искажение noise 10
+robustness,E5_robustness,resnet18,P2_group_doc_noise_10,42,0.32885587215423584,550,0.54182,0.89336,0.92343,0.8062,0.19454,0.4396,1.0,0.77273,искажение noise 10
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_noise_20,42,0.9607160634024923,550,0.54182,0.52919,0.56422,0.0,0.43637,1.0,1.0,0.45818,искажение noise 20
+robustness,E5_robustness,resnet18,P2_group_doc_noise_20,42,0.32885587215423584,550,0.54182,0.77253,0.82591,0.7166,0.32713,0.73826,1.0,0.58727,искажение noise 20
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_downscale_0.5,42,0.9607160634024923,550,0.54182,0.55205,0.56675,0.70283,0.45041,0.99664,1.0,0.54182,искажение downscale 0.5
+robustness,E5_robustness,resnet18,P2_group_doc_downscale_0.5,42,0.32885587215423584,550,0.54182,0.94603,0.95786,0.82878,0.13656,0.36577,1.0,0.78364,искажение downscale 0.5
+robustness,E5_robustness,HistGradientBoosting,P2_group_doc_downscale_0.25,42,0.9607160634024923,550,0.54182,0.46289,0.53646,0.70283,0.53265,0.99664,1.0,0.54182,искажение downscale 0.25
+robustness,E5_robustness,resnet18,P2_group_doc_downscale_0.25,42,0.32885587215423584,550,0.54182,0.74533,0.79229,0.71292,0.33811,0.78523,1.0,0.56364,искажение downscale 0.25

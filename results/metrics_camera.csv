@@ -1,0 +1,5 @@
+experiment,model,protocol,seed,threshold,n_test,balance,roc_auc,pr_auc,f1,eer,fnr_at_fpr_1pct,fpr_at_fnr_10pct,accuracy,note
+E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P1_random,42,0.47777,327,0.44954,0.99286,0.99093,0.95623,0.03367,0.2585,1.0,0.96024,утечка исходников в train: 0.0%
+E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P2_group_doc,42,0.37274,327,0.44343,0.9848,0.9714,0.94949,0.05506,0.54483,1.0,0.95413,утечка исходников в train: 0.0%
+E2_control_logreg,LogReg(standardized features),P2_group_doc,42,,327,0.44343,0.96768,0.96198,0.8942,0.09773,0.36552,1.0,0.9052,контрольная простая модель на ручных признаках
+E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P3_loco_3countries,42,0.59348,447,0.36242,0.92259,0.88095,0.80368,0.1627,0.58642,1.0,0.85682,утечка исходников в train: 0.0%

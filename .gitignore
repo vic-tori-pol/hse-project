@@ -1,0 +1,23 @@
+# Данные и артефакты обучения: воспроизводятся скриптами, в репозитории не хранятся
+data/*
+!data/demo_sample.zip
+!data/index.csv
+!data/index_stats.txt
+*.npz
+
+# Окружение
+.venv
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Чекпоинты моделей (~45 МБ каждый) — хранить на Google Drive, а не в git
+results/checkpoints/
+results_*/checkpoints/
+*.pt
+*.pth
+
+# Служебное
+.DS_Store
+*.log

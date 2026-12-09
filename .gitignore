@@ -17,6 +17,7 @@ results/checkpoints/
 results_*/checkpoints/
 *.pt
 *.pth
+!models/*.pt
 
 # Служебное
 .DS_Store

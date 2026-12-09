@@ -30,21 +30,33 @@ def pick_threshold(y_val: np.ndarray, prob_val: np.ndarray,
     (с меньшим FPR), а не только самый правый допустимый, иначе на данных
     с идеальным разделением выбирался бы крайний порог и полнота падала
     до нуля.
+
+    Требует двух классов на валидации: по одному классу порог определить
+    нельзя, и молчаливый возврат бесконечности даёт F1 = 0 на тесте
+    (так и вышло в E6 при дообучении на кадрах камеры).
     """
-    fpr, tpr, thr = roc_curve(y_val, prob_val)
-    feasible = np.where(fpr <= target_fpr)[0]
-    if len(feasible) == 0:
-        best = np.argmax([f1_score(y_val, (prob_val >= t).astype(int), zero_division=0)
-                          for t in thr])
-        return float(thr[best])
-    last = int(feasible[-1])
-    candidates = thr[:last + 1]
-    scores = [f1_score(y_val, (prob_val >= t).astype(int), zero_division=0) for t in candidates]
-    best_f1 = max(scores)
+    y_val = np.asarray(y_val).astype(int)
+    prob_val = np.asarray(prob_val).astype(float)
+    if len(np.unique(y_val)) < 2:
+        raise ValueError(
+            "pick_threshold: на валидации один класс "
+            f"(label={np.unique(y_val).tolist()}, n={len(y_val)}) — "
+            "порог подобрать нельзя, нужна валидация с подделками и подлинными")
+
+    if not 0 <= target_fpr <= 1:
+        raise ValueError("target_fpr должен быть в диапазоне [0, 1]")
+    fpr, tpr, thr = roc_curve(y_val, prob_val, drop_intermediate=False)
+    # Порог выше 1 сохраняет точку без срабатываний для вероятностей из [0, 1].
+    # Если остальные пороги нарушают бюджет, эта точка остаётся допустимой.
+    thr[0] = np.nextafter(1.0, np.inf)
+    feasible = fpr <= target_fpr
+    tp = tpr[feasible] * np.count_nonzero(y_val == 1)
+    fp = fpr[feasible] * np.count_nonzero(y_val == 0)
+    scores = 2 * tp / (np.count_nonzero(y_val == 1) + tp + fp)
     # среди равных по F1 берём самый мягкий порог (полнота важнее при том же FPR);
     # массив порогов убывает, поэтому это последнее вхождение максимума
-    idx = len(scores) - 1 - scores[::-1].index(best_f1)
-    return float(candidates[idx])
+    idx = len(scores) - 1 - int(np.argmax(scores[::-1]))
+    return float(thr[feasible][idx])
 
 
 def compute_metrics(y_true: np.ndarray, prob: np.ndarray, threshold: float) -> dict:
@@ -52,13 +64,16 @@ def compute_metrics(y_true: np.ndarray, prob: np.ndarray, threshold: float) -> d
     prob = np.asarray(prob).astype(float)
     pred = (prob >= threshold).astype(int)
 
-    fpr, tpr, _ = roc_curve(y_true, prob)
+    fpr, tpr, _ = roc_curve(y_true, prob, drop_intermediate=False)
     fnr = 1 - tpr
     eer_idx = int(np.argmin(np.abs(fnr - fpr)))
     eer = float((fpr[eer_idx] + fnr[eer_idx]) / 2)
 
+    # roc_curve отдаёт fpr по возрастанию, поэтому fnr убывает:
+    #   для FNR при FPR <= 1 % нужен последний допустимый индекс (самый большой FPR),
+    #   для FPR при FNR <= 10 % — первый (самый маленький FPR).
     fnr_at_1 = float(fnr[np.where(fpr <= 0.01)[0][-1]]) if np.any(fpr <= 0.01) else float("nan")
-    fpr_at_10 = float(fpr[np.where(fnr <= 0.10)[0][-1]]) if np.any(fnr <= 0.10) else float("nan")
+    fpr_at_10 = float(fpr[np.where(tpr >= 0.90)[0][0]]) if np.any(tpr >= 0.90) else float("nan")
 
     tn, fp, fn, tp = confusion_matrix(y_true, pred, labels=[0, 1]).ravel()
     return {

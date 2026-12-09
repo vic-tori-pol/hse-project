@@ -26,14 +26,21 @@ def _http_get(url: str, start: int, end: int, timeout: int = 120) -> bytes:
                       "User-Agent": "Mozilla/5.0 (compatible; sidtd/1.0)"}
     )
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+        match = re.fullmatch(r"bytes (\d+)-(\d+)/(?:\d+|\*)", r.headers.get("Content-Range", ""))
+        if r.status != 206 or not match or (int(match[1]), int(match[2])) != (start, end):
+            raise ValueError(f"Сервер не вернул диапазон {start}-{end}")
+        data = r.read(end - start + 1)
+        if len(data) != end - start + 1:
+            raise ValueError(f"Неполный диапазон {start}-{end}")
+        return data
 
 
-def read_catalog(url: str) -> dict[str, tuple[int, int, int]]:
-    """Центральный каталог ZIP -> {имя: (header_offset, compress_size, compress_type)}."""
+def read_catalog(url: str) -> dict[str, tuple[int, int, int, int]]:
+    """Координаты сжатых данных и CRC для каждого элемента архива."""
     from remotezip import RemoteZip
     with RemoteZip(url) as z:
-        return {i.filename: (i.header_offset, i.compress_size, i.compress_type) for i in z.infolist()}
+        return {i.filename: (i.header_offset, i.compress_size, i.compress_type, i.CRC)
+                for i in z.infolist()}
 
 
 def pick_members(names: list[str], countries: list[str], per_country: int,
@@ -142,22 +149,25 @@ def main() -> None:
         members = members + ann
     print(f"[pick] выбрано {len(members)} файлов", flush=True)
 
-    todo = [m for m in members if not (out / m).exists()]
+    todo = [m for m in members if not (out / m).is_file() or (out / m).stat().st_size == 0]
     print(f"[pick] к скачиванию: {len(todo)}", flush=True)
 
-    def fetch(idx_name: tuple[int, str]) -> str:
-        idx, name = idx_name
-        header_offset, compress_size, compress_type = catalog[name]
+    def fetch(name: str) -> str:
+        header_offset, compress_size, compress_type, crc = catalog[name]
         target = out / name
         if target.exists() and target.stat().st_size > 0:
             return name
         errors = []
-        for shift in range(len(CLIPS_URLS)):
-            url = CLIPS_URLS[(idx + shift) % len(CLIPS_URLS)]
+        urls = list(dict.fromkeys([args.catalog_url, *CLIPS_URLS]))
+        for url in urls:
             try:
                 data = extract_member(url, header_offset, compress_size, compress_type)
+                if zlib.crc32(data) != crc:
+                    raise ValueError(f"Контрольная сумма элемента не совпала: {name}")
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(data)
+                temp = target.with_name(f".{target.name}.part")
+                temp.write_bytes(data)
+                temp.replace(target)
                 return name
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{url.split('/')[2]}: {exc}")
@@ -166,7 +176,7 @@ def main() -> None:
     done = 0
     t0 = time.time()
     with ThreadPoolExecutor(max_workers=args.threads) as ex:
-        for _ in ex.map(fetch, list(enumerate(todo))):
+        for _ in ex.map(fetch, todo):
             done += 1
             if done % 50 == 0:
                 el = time.time() - t0

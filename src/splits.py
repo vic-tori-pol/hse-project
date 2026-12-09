@@ -58,7 +58,8 @@ def loco_split(rows: list[dict], holdout_countries: list[str],
     чтобы исходники подделок не «протекали» между train и val.
     """
     test = [i for i, r in enumerate(rows) if r["country"] in holdout_countries]
-    rest = [i for i, r in enumerate(rows) if r["country"] not in holdout_countries]
+    test_groups = {rows[i]["group_id"] for i in test}
+    rest = [i for i, r in enumerate(rows) if r["group_id"] not in test_groups]
 
     groups = sorted({rows[i]["group_id"] for i in rest})
     rng = np.random.default_rng(seed)
@@ -71,16 +72,38 @@ def loco_split(rows: list[dict], holdout_countries: list[str],
 
 
 def leakage_report(rows: list[dict], train_idx: list[int], test_idx: list[int]) -> dict:
-    """Сколько тестовых подделок имеют исходный документ в обучении."""
-    train_src = {rows[i].get("src", "") for i in train_idx} | {rows[i].get("second_src", "") for i in train_idx
-                                                    if rows[i].get("second_src", "")}
-    fakes = [i for i in test_idx if rows[i]["label"] == "1"]
-    leaked = [i for i in fakes if rows[i].get("src", "") in train_src]
+    """Сколько тестовых подделок имеют исходный документ в обучении.
+
+    label приводится к int: вызывающий код (run_baseline, train_cnn) делает это
+    до вызова, и сравнение со строкой "1" молча давало пустой список подделок,
+    то есть утечка всегда отчитывалась нулевой.
+
+    Если в манифесте нет колонки src (наборы кадров камеры), посчитать утечку
+    по исходникам нельзя: leak_rate = None, и это честнее нуля. Группировка при
+    этом всё равно проверяется через group_id и check_groups_disjoint.
+    """
+    has_src = any(rows[i].get("src") for i in train_idx + test_idx)
+    fakes = [i for i in test_idx if int(rows[i]["label"]) == 1]
+    if not has_src:
+        return {"n_test_fakes": len(fakes), "n_leaked": None, "leak_rate": None}
+
+    def sources(i: int) -> set[str]:
+        return {Path(value).stem for field in ("src", "second_src")
+                if (value := rows[i].get(field)) not in (None, "", "None")}
+
+    train_src = set().union(*(sources(i) for i in train_idx))
+    leaked = [i for i in fakes if sources(i) & train_src]
     return {
         "n_test_fakes": len(fakes),
         "n_leaked": len(leaked),
         "leak_rate": len(leaked) / len(fakes) if fakes else 0.0,
     }
+
+
+def format_leak(leak: dict) -> str:
+    """Утечка в человекочитаемом виде: процент или «нет данных об исходниках»."""
+    rate = leak.get("leak_rate")
+    return "нет данных об исходниках" if rate is None else f"{rate:.1%}"
 
 
 def check_groups_disjoint(rows: list[dict], train_idx: list[int], test_idx: list[int]) -> bool:

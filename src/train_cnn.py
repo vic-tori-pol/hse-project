@@ -74,10 +74,14 @@ def make_model(arch: str = "resnet18", pretrained: bool = True) -> nn.Module:
 
 
 def train(model: nn.Module, paths: list[str], labels: list[int], epochs: int, seed: int,
-          device: torch.device, batch: int = 32, lr: float = 3e-4, aug: str = "full") -> list[dict]:
+          device: torch.device, batch: int = 32, lr: float = 3e-4, aug: str = "full",
+          *, num_workers: int = 4) -> list[dict]:
     torch.manual_seed(seed)
+    if not paths or epochs < 1:
+        raise ValueError("Для обучения нужны изображения и хотя бы одна эпоха")
     ds = DocDataset(paths, labels, train=True, aug=aug)
-    dl = DataLoader(ds, batch_size=batch, shuffle=True, num_workers=4, drop_last=True)
+    dl = DataLoader(ds, batch_size=batch, shuffle=True, num_workers=num_workers,
+                    drop_last=len(ds) >= batch)
     model.to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs * max(1, len(dl)))
@@ -95,7 +99,7 @@ def train(model: nn.Module, paths: list[str], labels: list[int], epochs: int, se
             loss.backward()
             opt.step()
             sched.step()
-            loss_sum += float(loss) * yb.size(0)
+            loss_sum += loss.detach().item() * yb.size(0)
             correct += int((out.argmax(1) == yb).sum())
             tot += yb.size(0)
         hist.append({"epoch": ep + 1, "loss": round(loss_sum / max(1, tot), 4),
@@ -108,10 +112,10 @@ def train(model: nn.Module, paths: list[str], labels: list[int], epochs: int, se
 
 @torch.no_grad()
 def predict(model: nn.Module, paths: list[str], device: torch.device,
-            batch: int = 32) -> np.ndarray:
+            batch: int = 32, *, num_workers: int = 4) -> np.ndarray:
     model.eval().to(device)
     ds = DocDataset(paths)
-    dl = DataLoader(ds, batch_size=batch, num_workers=4)
+    dl = DataLoader(ds, batch_size=batch, num_workers=num_workers)
     probs = []
     for xb, _ in dl:
         logits = model(xb.to(device))
@@ -121,8 +125,8 @@ def predict(model: nn.Module, paths: list[str], device: torch.device,
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", default="данные/index.csv")
-    ap.add_argument("--clips", default="данные/clips_subset/manifest.csv")
+    ap.add_argument("--index", default="data/index.csv")
+    ap.add_argument("--clips", default="data/clips_subset/manifest.csv")
     ap.add_argument("--out", default="results")
     ap.add_argument("--arch", default="resnet18")
     ap.add_argument("--epochs", type=int, default=5)
@@ -155,6 +159,7 @@ def main() -> None:
     trained: dict[str, dict] = {}
     for name, (tr, va, te) in protocols.items():
         print(f"[{name}] обучение: train={len(tr)} val={len(va)} test={len(te)}", flush=True)
+        torch.manual_seed(args.seed)
         model = make_model(args.arch)
         hist = train(model, [paths[i] for i in tr], y[tr].tolist(), args.epochs,
                      args.seed, device, args.batch, args.lr, args.aug)
@@ -168,7 +173,7 @@ def main() -> None:
             "protocol": name, "seed": args.seed, "threshold": float(thr),
             "n_test": m["n_test"], "balance": round(m["balance"], 4),
             **{k: round(float(v), 5) for k, v in m.items() if isinstance(v, float)},
-            "note": f"утечка исходников: {leak['leak_rate']:.1%}",
+            "note": f"утечка исходников: {splits.format_leak(leak)}",
         })
         np.save(out / f"probs_cnn_{name}.npy", p_te)
         np.save(out / f"ytest_cnn_{name}.npy", y[te])
@@ -188,12 +193,18 @@ def main() -> None:
         cpaths = [r["path"] for r in crows]
         cy = np.array([r["label"] for r in crows])
         rng = np.random.default_rng(args.seed)
-        videos = sorted({r["doc_id"] for r in crows})
-        rng.shuffle(videos)
-        n_ft = max(1, int(0.2 * len(videos)))
-        ft_videos, test_videos = set(videos[:n_ft]), set(videos[n_ft:])
-        ft_idx = [i for i, r in enumerate(crows) if r["doc_id"] in ft_videos]
-        te_idx = [i for i, r in enumerate(crows) if r["doc_id"] in test_videos]
+        # по компонентам связности, а не по кадрам (см. eval_transfer.py)
+        group_of = lambda r: r.get("group_id") or r["doc_id"]  # noqa: E731
+        groups = sorted({group_of(r) for r in crows})
+        rng.shuffle(groups)
+        n_ft = max(1, int(0.2 * len(groups)))
+        ft_all, test_videos = groups[:n_ft], set(groups[n_ft:])
+        # валидация для порога — отдельные группы, а не первые кадры дообучения
+        n_val = max(1, int(round(0.2 * len(ft_all))))
+        val_videos, ft_videos = set(ft_all[:n_val]), set(ft_all[n_val:])
+        ft_idx = [i for i, r in enumerate(crows) if group_of(r) in ft_videos]
+        va_idx = [i for i, r in enumerate(crows) if group_of(r) in val_videos]
+        te_idx = [i for i, r in enumerate(crows) if group_of(r) in test_videos]
 
         for proto, tag in (("P2_group_doc", "P4_cross_domain"),):
             entry = trained.get(proto)
@@ -219,8 +230,8 @@ def main() -> None:
             hist = train(model, [cpaths[i] for i in ft_idx], cy[ft_idx].tolist(),
                          max(2, args.epochs // 2), args.seed, device, args.batch, lr=1e-4)
             p_ft = predict(model, [cpaths[i] for i in te_idx], device)
-            p_va_ft = predict(model, [cpaths[i] for i in ft_idx[:max(1, len(ft_idx)//5)]], device)
-            thr_ft = pick_threshold(cy[ft_idx[:max(1, len(ft_idx)//5)]], p_va_ft)
+            p_va_ft = predict(model, [cpaths[i] for i in va_idx], device)
+            thr_ft = pick_threshold(cy[va_idx], p_va_ft)
             m_ft = compute_metrics(cy[te_idx], p_ft, thr_ft)
             append_metrics(out / "metrics.csv", {
                 "experiment": "E6_transfer", "model": f"{args.arch}_finetuned",
@@ -228,7 +239,7 @@ def main() -> None:
                 "threshold": float(thr_ft),
                 "n_test": m_ft["n_test"], "balance": round(m_ft["balance"], 4),
                 **{k: round(float(v), 5) for k, v in m_ft.items() if isinstance(v, float)},
-                "note": "дообучение на 20% кадров камеры",
+                "note": f"дообучение: {len(ft_idx)} кадров, валидация: {len(va_idx)} кадров; разбиение по группам",
             })
             torch.save({"state_dict": model.state_dict(), "threshold": float(thr_ft),
                         "arch": args.arch}, out / f"checkpoints/{args.arch}_camera_finetuned.pt")

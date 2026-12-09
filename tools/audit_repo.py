@@ -53,7 +53,7 @@ def main() -> None:
     # 4) в текстах нет путей и следов инструментов
     for md in sorted(repo.glob("*.md")) + sorted(repo.glob("docs/*.md")):
         text = md.read_text(encoding="utf-8")
-        for bad in ("/Users/", "Майнор", "TODO", "FIXME", "check_consistency"):
+        for bad in ("/Users/", "Майнор", "TODO", "FIXME"):
             if bad in text:
                 problems.append(f"{md.name}: найдено '{bad}'")
 

@@ -36,7 +36,5 @@ echo "== 3. Производные наборы =="
 .venv/bin/python src/build_aligned_camera.py --clips data/clips_subset --out data/aligned_camera
 
 echo "== Готово =="
-echo "Baseline:  .venv/bin/python src/run_baseline.py --index data/index.csv --out results"
-echo "CNN:       .venv/bin/python src/train_cnn.py --index data/controlled/manifest_templates.csv \\"
-echo "               --clips data/controlled/manifest_clips.csv --out results_controlled --epochs 5"
-echo "Графики:   .venv/bin/python src/make_figures.py --out results/figures"
+echo "Воспроизведение baseline и CNN: README.md"
+echo "Обучение модели камеры и подбор порогов: models/README.md"

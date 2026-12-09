@@ -32,17 +32,21 @@ def main() -> None:
     ap.add_argument("--out", default="results/demo")
     ap.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cpu")
     ap.add_argument("--no-heatmap", action="store_true")
+    ap.add_argument("--mode", choices=("strict", "review"), default="strict",
+                    help="review использует отдельный порог для ручной проверки")
     args = ap.parse_args()
 
     device = torch.device(args.device)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    ck = torch.load(args.weights, map_location="cpu", weights_only=False)
+    ck = torch.load(args.weights, map_location="cpu", weights_only=True)
     model = make_model(ck.get("arch", "resnet18"), pretrained=False)
     model.load_state_dict(ck["state_dict"])
     model.to(device).eval()
-    thr = float(ck.get("threshold", 0.5))
+    if args.mode == "review" and "review_threshold" not in ck:
+        ap.error("В этом чекпоинте нет порога review")
+    thr = float(ck["review_threshold"] if args.mode == "review" else ck.get("threshold", 0.5))
     layer = model.layer4[-1] if hasattr(model, "layer4") else model.features[-1]
 
     images = collect_images(Path(args.image))
@@ -55,7 +59,11 @@ def main() -> None:
             print(f"  {p.name}: не удалось прочитать ({exc})")
             continue
         cam, prob = grad_cam(model, img, layer, device)
-        verdict = "ПОДДЕЛКА" if prob >= thr else "ПОДЛИННЫЙ"
+        flagged = prob >= thr
+        if args.mode == "review":
+            verdict = "НА ПРОВЕРКУ" if flagged else "НЕ НАПРАВЛЕН НА ПРОВЕРКУ"
+        else:
+            verdict = "ПОДДЕЛКА" if flagged else "ПОДЛИННЫЙ"
         print(f"  {p.name}: P(подделка) = {prob:.3f} -> {verdict}")
         rows.append({"file": str(p), "prob_fake": round(prob, 5), "verdict": verdict})
 
@@ -69,7 +77,7 @@ def main() -> None:
             fig, ax = plt.subplots(figsize=(4, 3.2))
             ax.imshow(overlay)
             ax.set_title(f"{verdict}\nP(подделка) = {prob:.3f}", fontsize=11,
-                         color=HSE_RED if prob >= thr else HSE_BLUE)
+                         color=HSE_RED if flagged else HSE_BLUE)
             ax.axis("off")
             fig.tight_layout()
             fig.savefig(out / f"{p.stem}_heat.png", dpi=140)

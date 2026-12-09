@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import argparse
 import csv
-import os
+import hashlib
 import sys
 from pathlib import Path
 
@@ -31,7 +31,7 @@ from metrics import (append_metrics, compute_metrics, pick_threshold,  # noqa: E
                     reset_metrics)
 
 
-def distort(img: np.ndarray, kind: str, level) -> np.ndarray:
+def distort(img: np.ndarray, kind: str, level, noise_seed: int = 0) -> np.ndarray:
     if kind == "jpeg":
         q = int(level)
         buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), q])[1]
@@ -40,7 +40,7 @@ def distort(img: np.ndarray, kind: str, level) -> np.ndarray:
         k = int(2 * round(float(level)) + 1)
         return cv2.GaussianBlur(img, (k, k), 0)
     if kind == "noise":
-        rng = np.random.default_rng(12345)
+        rng = np.random.default_rng(noise_seed)
         out = img.astype(np.float32) + rng.normal(0, float(level), img.shape)
         return np.clip(out, 0, 255).astype(np.uint8)
     if kind == "downscale":
@@ -54,7 +54,7 @@ def distort(img: np.ndarray, kind: str, level) -> np.ndarray:
 RECODE_QUALITY = 92
 
 
-def prepare_image(path: str, kind: str, level) -> np.ndarray:
+def encode_image(path: str, kind: str, level) -> bytes:
     """Искажение + одинаковое для всех уровней перекодирование в JPEG.
 
     Перекодирование нужно, чтобы у всех уровней, включая чистый, был
@@ -65,18 +65,16 @@ def prepare_image(path: str, kind: str, level) -> np.ndarray:
     if img is None:
         raise ValueError(path)
     if kind != "clean":
-        img = distort(img, kind, level)
-    buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), RECODE_QUALITY])[1]
-    return cv2.imdecode(buf, cv2.IMREAD_COLOR)
+        seed = int.from_bytes(hashlib.sha256(img.tobytes()).digest()[:8], "little") if kind == "noise" else 0
+        img = distort(img, kind, level, noise_seed=seed)
+    ok, buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), RECODE_QUALITY])
+    if not ok:
+        raise ValueError(f"Ошибка перекодирования {path}")
+    return buf.tobytes()
 
 
 def extract_distorted(path: str, kind: str, level) -> list[float]:
-    img = prepare_image(path, kind, level)
-    tmp = Path(f"/tmp/_distorted_{os.getpid()}_{abs(hash(path)) % 10**6}.jpg")
-    cv2.imwrite(str(tmp), img, [int(cv2.IMWRITE_JPEG_QUALITY), RECODE_QUALITY])
-    f = features.extract(tmp)
-    tmp.unlink(missing_ok=True)
-    return f
+    return features.extract(encode_image(path, kind, level))
 
 
 DISTORTIONS = [
@@ -91,8 +89,8 @@ DISTORTIONS = [
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--index", default="data/controlled/manifest_templates.csv")
-    ap.add_argument("--features", default="results_controlled/features.npz")
-    ap.add_argument("--checkpoint", default="results/checkpoints/resnet18_P2_group_doc.pt")
+    ap.add_argument("--features", help=argparse.SUPPRESS)  # старые команды и ноутбуки
+    ap.add_argument("--checkpoint", default="models/resnet18_P2_group_doc.pt")
     ap.add_argument("--out", default="results")
     ap.add_argument("--n-jobs", type=int, default=8)
     ap.add_argument("--seed", type=int, default=42)
@@ -114,7 +112,7 @@ def main() -> None:
           "(перекодирование JPEG Q=92), иначе модель ломается на артефакте сжатия",
           flush=True)
     train_paths = [rows[i]["path"] for i in list(tr) + list(va)]
-    feats_tr = np.asarray(Parallel(n_jobs=args.n_jobs)(
+    feats_tr = np.asarray(Parallel(n_jobs=args.n_jobs, prefer="threads")(
         delayed(extract_distorted)(p, "clean", 0) for p in train_paths), dtype=np.float32)
     n_tr = len(tr)
     X_fit, X_val = feats_tr[:n_tr], feats_tr[n_tr:]
@@ -130,7 +128,7 @@ def main() -> None:
     if ckpt.exists():
         import torch
         from train_cnn import make_model, predict
-        ck = torch.load(ckpt, map_location="cpu", weights_only=False)
+        ck = torch.load(ckpt, map_location="cpu", weights_only=True)
         cnn = make_model(ck.get("arch", "resnet18"), pretrained=False)
         cnn.load_state_dict(ck["state_dict"])
         cnn.eval()
@@ -138,17 +136,10 @@ def main() -> None:
         device = "mps" if torch.backends.mps.is_available() else "cpu"
         cnn.to(device)
 
-    cache = Path("/tmp/robustness_cache")
-    cache.mkdir(exist_ok=True)
     records = []
     for kind, level in DISTORTIONS:
-        cfile = cache / f"{kind}_{level}.npy"
-        if cfile.exists():
-            feats = np.load(cfile)
-        else:
-            feats = np.asarray(Parallel(n_jobs=args.n_jobs)(
-                delayed(extract_distorted)(p, kind, level) for p in paths), dtype=np.float32)
-            np.save(cfile, feats)
+        feats = np.asarray(Parallel(n_jobs=args.n_jobs, prefer="threads")(
+            delayed(extract_distorted)(p, kind, level) for p in paths), dtype=np.float32)
         probs_base = clf.predict_proba(feats)[:, 1]
         if cnn is not None:
             probs_cnn = predict_cnn_on(cnn, paths, kind, level, torch.device(device))
@@ -208,7 +199,8 @@ def predict_cnn_on(cnn, paths, kind, level, device):
             chunk = paths[i:i + batch]
             tensors = []
             for p in chunk:
-                img = prepare_image(p, kind, level)
+                img = cv2.imdecode(np.frombuffer(encode_image(p, kind, level), np.uint8),
+                                   cv2.IMREAD_COLOR)
                 tensors.append(tf(Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))))
             x = torch.stack(tensors).to(device)
             logits = cnn(x)

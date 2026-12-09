@@ -5,6 +5,14 @@ data/*
 !data/index_stats.txt
 *.npz
 
+# Локальный отчёт и презентация
+/docs/
+
+# Локальные прогоны и вывод прототипа
+/runs/
+/results/demo/
+/results/demo_*/
+
 # Окружение
 .venv
 venv/
@@ -22,3 +30,4 @@ results_*/checkpoints/
 # Служебное
 .DS_Store
 *.log
+.idea/

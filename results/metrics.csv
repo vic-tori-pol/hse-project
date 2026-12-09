@@ -1,5 +1,5 @@
 experiment,model,protocol,seed,threshold,n_test,balance,roc_auc,pr_auc,f1,eer,fnr_at_fpr_1pct,fpr_at_fnr_10pct,accuracy,note
-E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P1_random,42,0.9999177779572515,556,0.57554,1.0,1.0,1.0,0.0,0.0,1.0,1.0,утечка исходников в train: 0.0%
-E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P2_group_doc,42,0.9999195072568119,550,0.54182,1.0,1.0,1.0,0.0,0.0,1.0,1.0,утечка исходников в train: 0.0%
-E2_control_logreg,LogReg(standardized features),P2_group_doc,42,,550,0.54182,1.0,1.0,1.0,0.0,0.0,1.0,1.0,контрольная простая модель на ручных признаках
-E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P3_loco_3countries,42,0.9999102903850728,664,0.54819,1.0,1.0,1.0,0.0,0.0,1.0,1.0,утечка исходников в train: 0.0%
+E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P1_random,42,0.9999177779572515,556,0.57554,1.0,1.0,1.0,0.0,0.0,0.0,1.0,утечка исходников в train: 85.3%
+E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P2_group_doc,42,0.9999195072568119,550,0.54182,1.0,1.0,1.0,0.0,0.0,0.0,1.0,утечка исходников в train: 0.0%
+E2_control_logreg,LogReg(standardized features),P2_group_doc,42,,550,0.54182,1.0,1.0,1.0,0.0,0.0,,1.0,контрольная простая модель на ручных признаках
+E2_baseline,HistGradientBoosting(ELA+noise+LBP+JPEG),P3_loco_3countries,42,0.9999102903850728,664,0.54819,1.0,1.0,1.0,0.0,0.0,0.0,1.0,утечка исходников в train: 0.0%

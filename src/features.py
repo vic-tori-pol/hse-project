@@ -51,11 +51,11 @@ def _lbp_features(gray: np.ndarray) -> list[float]:
     return [float(x) for x in hist]
 
 
-def _jpeg_features(path: Path, gray: np.ndarray) -> list[float]:
+def _jpeg_features(source: Path | io.BytesIO, gray: np.ndarray) -> list[float]:
     """Оценка качества JPEG по таблице квантования + блочность + резкость."""
     qf = 0.0
     try:
-        with Image.open(path) as im:
+        with Image.open(source) as im:
             tables = getattr(im, "quantization", None)
             if tables:
                 qf = float(np.mean([np.mean(t) for t in tables.values()]))
@@ -63,7 +63,7 @@ def _jpeg_features(path: Path, gray: np.ndarray) -> list[float]:
         qf = 0.0
     # блочность: средняя разница по сетке 8 px
     d = np.abs(np.diff(gray.astype(np.float32), axis=1))
-    block = float(d[:, 7::8].mean() - d[:, ::8].mean())
+    block = float(d[:, 7::8].mean() - d[:, ::8].mean()) if d.shape[1] >= 8 else 0.0
     lap = cv2.Laplacian(gray, cv2.CV_32F).var()
     return [qf, block, float(np.log1p(lap))]
 
@@ -76,18 +76,23 @@ def _global_features(img: np.ndarray, gray: np.ndarray) -> list[float]:
             float(cv2.meanStdDev(gray)[1][0, 0])]
 
 
-def extract(path: str | Path) -> list[float]:
+def extract(path: str | Path | bytes) -> list[float]:
     """Возвращает вектор признаков для одного изображения."""
-    path = Path(path)
-    img = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    if isinstance(path, bytes):
+        source = io.BytesIO(path)
+        img = cv2.imdecode(np.frombuffer(path, np.uint8), cv2.IMREAD_COLOR)
+    else:
+        source = Path(path)
+        img = cv2.imread(str(source), cv2.IMREAD_COLOR)
     if img is None:
-        raise ValueError(f"Не удалось прочитать {path}")
+        name = "изображение из буфера" if isinstance(path, bytes) else path
+        raise ValueError(f"Не удалось прочитать {name}")
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     feats: list[float] = []
     feats += _ela_features(img)
     feats += _noise_features(gray)
     feats += _lbp_features(gray)
-    feats += _jpeg_features(path, gray)
+    feats += _jpeg_features(source, gray)
     feats += _global_features(img, gray)
     return feats
 

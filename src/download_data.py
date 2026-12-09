@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 import sys
+import tempfile
 import time
 import urllib.request
 import zipfile
@@ -85,12 +87,20 @@ def _download_part(url: str, part: Path, start: int, end: int, retries: int = 40
             return
         try:
             with _request(url, start + have, end, timeout=120) as r:
+                match = re.fullmatch(r"bytes (\d+)-(\d+)/(?:\d+|\*)",
+                                     r.headers.get("Content-Range", ""))
+                if r.status != 206 or not match or (int(match[1]), int(match[2])) != (start + have, end):
+                    raise ValueError(f"Сервер не вернул диапазон {start + have}-{end}")
                 with part.open("ab") as f:
-                    while True:
-                        block = r.read(1 << 20)
+                    remaining = expected - have
+                    while remaining:
+                        block = r.read(min(1 << 20, remaining))
                         if not block:
                             break
                         f.write(block)
+                        remaining -= len(block)
+                if remaining == 0:
+                    return
         except Exception as exc:  # noqa: BLE001
             last_err = str(exc)
             print(f"  [обрыв] {part.name} @{part.stat().st_size if part.exists() else 0}: {last_err}", flush=True)
@@ -108,6 +118,8 @@ def md5sum(path: Path, chunk: int = 1 << 22) -> str:
 
 
 def download(name: str, out: Path, threads: int = 8) -> Path:
+    if threads < 1:
+        raise ValueError("Число потоков должно быть положительным")
     meta = MIRRORS[name]
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists() and out.stat().st_size > 0:
@@ -115,7 +127,6 @@ def download(name: str, out: Path, threads: int = 8) -> Path:
             print(f"[skip] {out.name}: уже скачан")
             return out
         print(f"[warn] {out.name} есть, но MD5 не совпал — перекачиваем")
-        out.unlink()
 
     url, total = None, None
     sources: list[tuple[str, int]] = []
@@ -133,7 +144,9 @@ def download(name: str, out: Path, threads: int = 8) -> Path:
 
     print(f"[dl] {out.name}: {total/1e9:.2f} GB, потоков {threads}, "
           f"зеркал: {len(sources)} ({', '.join(u.split('/')[2] for u, _ in sources)})", flush=True)
-    tmp = out.with_suffix(out.suffix + ".parts")
+    # Старые части пригодны только при тех же границах и зеркале.
+    prefix = hashlib.sha256(f"{sources!r}:{threads}".encode()).hexdigest()[:12]
+    tmp = out.with_suffix(out.suffix + f".{prefix}.parts")
     tmp.mkdir(exist_ok=True)
 
     chunk = (total + threads - 1) // threads
@@ -151,26 +164,30 @@ def download(name: str, out: Path, threads: int = 8) -> Path:
         for f in futs:
             f.result()
 
-    with out.open("wb") as fo:
+    assembled = tmp / "assembled.zip"
+    with assembled.open("wb") as fo:
         for p, _, _, _ in jobs:
             with p.open("rb") as fi:
                 while blk := fi.read(1 << 22):
                     fo.write(blk)
-    for p, _, _, _ in jobs:
-        p.unlink(missing_ok=True)
-    tmp.rmdir()
-
-    size = out.stat().st_size
+    size = assembled.stat().st_size
     dt = time.time() - t0
     print(f"[ok] {out.name}: {size/1e9:.2f} GB за {dt/60:.1f} мин ({size/dt/1e6:.2f} МБ/с)")
     if size != total:
         raise RuntimeError(f"Размер не сошёлся: {size} != {total}")
     if meta["md5"]:
-        digest = md5sum(out)
+        digest = md5sum(assembled)
         if digest == meta["md5"]:
             print(f"[md5] OK: {digest}")
         else:
+            # При повторном запуске повреждённые части надо скачать заново.
+            for p, _, _, _ in jobs:
+                p.unlink()
             raise RuntimeError(f"MD5 не совпал: {digest} != {meta['md5']}")
+    assembled.replace(out)
+    for p, _, _, _ in jobs:
+        p.unlink()
+    tmp.rmdir()
     return out
 
 
@@ -184,13 +201,24 @@ def unzip(path: Path, dest: Path, members_prefix: list[str] | None = None) -> No
         for i, n in enumerate(names):
             if n.endswith("/"):
                 continue
-            target = dest / n
+            target = (dest / n).resolve()
+            if not target.is_relative_to(dest.resolve()):
+                raise ValueError(f"Путь за пределами каталога распаковки: {n}")
             if target.exists():
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            with z.open(n) as src, target.open("wb") as f:
-                while blk := src.read(1 << 22):
-                    f.write(blk)
+            temporary = None
+            try:
+                with z.open(n) as src, tempfile.NamedTemporaryFile(
+                    dir=target.parent, delete=False,
+                ) as f:
+                    temporary = Path(f.name)
+                    while blk := src.read(1 << 22):
+                        f.write(blk)
+                temporary.replace(target)
+            finally:
+                if temporary is not None:
+                    temporary.unlink(missing_ok=True)
             if i % 5000 == 0:
                 print(f"  {i}/{len(names)}", flush=True)
 

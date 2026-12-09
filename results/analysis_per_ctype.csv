@@ -1,5 +1,5 @@
 model,ctype,n,recall,missed_share
 baseline,Crop_and_Replace,40,1.0,0.0
 baseline,Inpaint_and_Rewrite,258,1.0,0.0
-cnn,Crop_and_Replace,40,0.825,0.175
-cnn,Inpaint_and_Rewrite,258,0.8798,0.1202
+cnn,Crop_and_Replace,40,0.45,0.55
+cnn,Inpaint_and_Rewrite,258,0.593,0.407

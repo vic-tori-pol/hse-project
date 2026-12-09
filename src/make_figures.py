@@ -232,8 +232,8 @@ def fig_robustness(path: Path, out: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="results/figures")
-    ap.add_argument("--index", default="данные/index.csv")
-    ap.add_argument("--clips", default="данные/clips_subset/manifest.csv")
+    ap.add_argument("--index", default="data/index.csv")
+    ap.add_argument("--clips", default="data/clips_subset/manifest.csv")
     ap.add_argument("--raw", default="results_raw")
     ap.add_argument("--controlled", default="results_controlled")
     ap.add_argument("--camera", default="results_camera")

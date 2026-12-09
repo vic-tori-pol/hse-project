@@ -39,12 +39,17 @@ def doc_key(filename: str) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--root", default="data/templates/templates", help="папка с Images/ и Annotations/")
+    ap.add_argument("--root", default="data/templates", help="папка с Images/ и Annotations/")
     ap.add_argument("--out", default="data/index.csv")
     ap.add_argument("--stats", default="data/index_stats.txt")
     args = ap.parse_args()
 
     root = Path(args.root)
+    # архив templates.zip в разных версиях распаковывается то в data/templates/,
+    # то в data/templates/templates/ — ищем Images/ на обоих уровнях, иначе пути
+    # в index.csv зависят от того, как именно распаковали данные
+    if not (root / "Images").is_dir() and (root / "templates" / "Images").is_dir():
+        root = root / "templates"
     images, annots = root / "Images", root / "Annotations"
 
     rows: list[dict] = []

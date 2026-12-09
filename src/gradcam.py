@@ -11,12 +11,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
+import torch.nn as nn  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
 from PIL import Image  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent))
 import splits  # noqa: E402
-from train_cnn import make_model  # noqa: E402
+from train_cnn import DocDataset, make_model  # noqa: E402
 
 HSE_BLUE = "#0F2D69"
 HSE_RED = "#D2270B"
@@ -28,28 +29,23 @@ def grad_cam(model: nn.Module, image: Image.Image, target_layer, device) -> tupl
     acts: dict[str, torch.Tensor] = {}
 
     def fwd_hook(_m, _inp, out):
-        out.retain_grad()
         acts["v"] = out
 
     handle = target_layer.register_forward_hook(fwd_hook)
-
-    arr = np.array(image.resize((224, 224), Image.LANCZOS), dtype=np.float32) / 255.0
-    tensor = torch.from_numpy(arr.transpose(2, 0, 1)).unsqueeze(0)
-    mean = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
-    std = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
-    tensor = ((tensor - mean) / std).to(device).requires_grad_(True)
-
-    out = model(tensor)
-    out[0, 1].backward()
+    try:
+        tensor = DocDataset([]).tf(image).unsqueeze(0).to(device).requires_grad_(True)
+        out = model(tensor)
+        gradients, = torch.autograd.grad(out[0, 1], acts["v"])
+    finally:
+        handle.remove()
     a = acts["v"][0].detach()            # C x H x W
-    g = acts["v"].grad[0].detach()       # C x H x W
+    g = gradients[0]                    # C x H x W
     weights = g.mean(dim=(1, 2))         # C
     cam = F.relu((weights[:, None, None] * a).sum(0))
     cam = cam - cam.min()
     cam = cam / (cam.max() + 1e-8)
     cam = cam.cpu().numpy()
     cam = np.array(Image.fromarray((cam * 255).astype(np.uint8)).resize((224, 224), Image.BILINEAR)) / 255.0
-    handle.remove()
     prob = float(torch.softmax(out.detach(), 1)[0, 1])
     return cam, prob
 
@@ -67,7 +63,7 @@ def main() -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    ck = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+    ck = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     model = make_model(ck.get("arch", "resnet18"), pretrained=False)
     model.load_state_dict(ck["state_dict"])
     model.to(device)

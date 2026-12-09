@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -23,22 +24,27 @@ SEED = 42
 
 
 def build_features(rows: list[dict], cache: Path, n_jobs: int = 8) -> np.ndarray:
-    if cache.exists():
-        data = np.load(cache, allow_pickle=True)
-        if len(data["X"]) == len(rows):
-            print(f"[cache] признаки из {cache}")
-            return data["X"]
     paths = [r["path"] for r in rows]
+    fingerprint = hashlib.sha256(Path(features.__file__).read_bytes())
+    for path in paths:
+        stat = Path(path).stat()
+        fingerprint.update(f"{Path(path).resolve()}\0{stat.st_size}\0{stat.st_mtime_ns}\n".encode())
+    key = fingerprint.hexdigest()
+    if cache.exists():
+        with np.load(cache, allow_pickle=False) as data:
+            if "fingerprint" in data and data["fingerprint"].item() == key:
+                print(f"[cache] признаки из {cache}")
+                return data["X"]
     print(f"[feat] извлекаю {len(paths)} признаковых векторов ({n_jobs} потоков)…", flush=True)
     X = Parallel(n_jobs=n_jobs, verbose=5)(delayed(features.extract)(p) for p in paths)
     X = np.asarray(X, dtype=np.float32)
-    np.savez_compressed(cache, X=X)
+    np.savez_compressed(cache, X=X, fingerprint=key)
     return X
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", default="данные/index.csv")
+    ap.add_argument("--index", default="data/index.csv")
     ap.add_argument("--out", default="results")
     ap.add_argument("--n-jobs", type=int, default=8)
     ap.add_argument("--seed", type=int, default=SEED)
@@ -81,14 +87,16 @@ def main() -> None:
             "protocol": name, "seed": args.seed, "threshold": float(thr),
             "n_test": m["n_test"], "balance": round(m["balance"], 4),
             **{k: round(float(v), 5) for k, v in m.items() if isinstance(v, float)},
-            "note": f"утечка исходников в train: {leak['leak_rate']:.1%}",
+            "note": f"утечка исходников в train: {splits.format_leak(leak)}",
         })
         summary[name] = {**{k: round(float(v), 5) for k, v in m.items() if isinstance(v, float)},
-                          "leak_rate": round(leak["leak_rate"], 4),
+                          "leak_rate": (None if leak["leak_rate"] is None
+                                        else round(leak["leak_rate"], 4)),
                           "threshold": float(thr),
                           "confusion": m["_confusion"]}
         print(f"[{name}] AUC={m['roc_auc']:.4f} F1={m['f1']:.4f} "
-              f"FNR@1%FPR={m['fnr_at_fpr_1pct']:.3f} (утечка {leak['leak_rate']:.1%})", flush=True)
+              f"FNR@1%FPR={m['fnr_at_fpr_1pct']:.3f} "
+              f"(утечка {splits.format_leak(leak)})", flush=True)
 
         np.save(out / f"probs_{name}.npy", p_te)
         np.save(out / f"ytest_{name}.npy", yte)

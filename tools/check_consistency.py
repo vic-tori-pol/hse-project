@@ -6,7 +6,7 @@
   2) числа, похожие на метрики, в отчёте не должны противоречить метрикам.
 
 Запуск:
-    python tools/check_consistency.py --report docs/Отчёт.md --slides docs/Презентация.pdf \
+    python tools/check_consistency.py --report docs/Отчёт.md \
         --readme README.md --results results --controlled results_controlled \
         --camera results_camera --cnn results_cnn_long
 """
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import re
 from pathlib import Path
 
@@ -36,6 +37,8 @@ KEY = [
     ("E3_cnn", "P3_loco_3countries", "roc_auc", "CNN, по странам"),
     ("E6_transfer", "P4_cross_domain", "roc_auc", "перенос на камеру"),
     ("E6_transfer", "P5_finetune_camera", "roc_auc", "дообучение на камере"),
+    ("E6_joint_transfer", "P4_joint_unseen", "roc_auc", "перенос на новые документы"),
+    ("E6_joint_transfer", "P5_joint_unseen", "roc_auc", "дообучение, тест на новых документах"),
 ]
 
 
@@ -96,7 +99,7 @@ def text_of(path: Path) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", default="docs/Отчёт.md")
-    ap.add_argument("--slides", default="docs/Презентация.pdf")
+    ap.add_argument("--slides", type=Path, help="опциональный путь к внешней презентации в PDF")
     ap.add_argument("--readme", default="README.md")
     ap.add_argument("--results", default="results")
     ap.add_argument("--controlled", default="results_controlled")
@@ -105,19 +108,36 @@ def main() -> None:
     ap.add_argument("--cnn3", default="results_cnn_3ep_controlled")
     ap.add_argument("--cnn3raw", default="results_cnn_3ep_raw")
     ap.add_argument("--cnnraw", default="results_cnn_8ep_raw")
+    ap.add_argument("--joint", default="results_joint_transfer")
+    ap.add_argument("--tuned", default="results_camera_tuned")
     args = ap.parse_args()
 
     rows = read_all([args.results, args.controlled, args.camera, args.cnn,
-                     args.cnn3, args.cnn3raw, args.cnnraw])
-    docs = {
-        "отчёт": text_of(Path(args.report)),
-        "презентация": text_of(Path(args.slides)),
-        "README": text_of(Path(args.readme)),
-    }
+                     args.cnn3, args.cnn3raw, args.cnnraw, args.joint])
+    docs = {"README": text_of(Path(args.readme))}
+    sources = [("отчёт", Path(args.report))]
+    if args.slides is not None:
+        sources.append(("презентация", args.slides))
+    for label, path in sources:
+        if path.is_file():
+            docs[label] = text_of(path)
+        else:
+            print(f"[skip] {label}: {path} отсутствует")
 
     missing = []
     for experiment, protocol, field, label in KEY:
-        cand = [r for r in rows if r["experiment"] == experiment and r["protocol"] == protocol]
+        if label.startswith("сырые шаблоны"):
+            directory = args.results
+        elif label.startswith("камера,"):
+            directory = args.camera
+        elif experiment.startswith("E2"):
+            directory = args.controlled
+        elif experiment == "E6_joint_transfer":
+            directory = args.joint
+        else:
+            directory = args.cnn
+        cand = [r for r in rows if r["_dir"] == directory
+                and r["experiment"] == experiment and r["protocol"] == protocol]
         if not cand:
             missing.append((label, field, "нет такой строки в метриках"))
             continue
@@ -127,7 +147,29 @@ def main() -> None:
         if not where:
             missing.append((label, field, f"значение {val} не найдено ни в одном документе"))
 
-    print(f"ключевых значений проверено: {len(KEY)}")
+    tuned_test = json.loads((Path(args.tuned) / "evaluation.json").read_text(
+        encoding="utf-8"
+    ))["test"]
+    camera_cases = (
+        ("предыдущая", tuned_test["previous"]),
+        ("strict", tuned_test["selected"]["0.01"]),
+        ("review", tuned_test["selected"]["0.05"]),
+    )
+    camera_checks = []
+    for mode, metrics in camera_cases:
+        counts = metrics["_confusion"]
+        fnr = 100 * counts["fn"] / (counts["fn"] + counts["tp"])
+        fpr = 100 * counts["fp"] / (counts["fp"] + counts["tn"])
+        camera_checks.append((mode, "пропуски", f'{counts["fn"]} ({fnr:.1f} %)'))
+        camera_checks.append((mode, "ложные срабатывания", f'{counts["fp"]} ({fpr:.2f} %)'))
+    camera_checks.append(("новая модель", "roc_auc", f'{camera_cases[1][1]["roc_auc"]:.4f}'))
+    camera_doc = "отчёт" if "отчёт" in docs else "README"
+    for mode, field, value in camera_checks:
+        value = value.replace(".", ",")
+        if value not in docs[camera_doc]:
+            missing.append((mode, field, f"{value} отсутствует в документе «{camera_doc}»"))
+
+    print(f"ключевых значений проверено: {len(KEY) + len(camera_checks)}")
     if missing:
         print("не найдено в документах:")
         for label, field, why in missing:
@@ -149,6 +191,11 @@ def main() -> None:
         metric_values.update(variants(r["value"]))
     for r in read_extra(Path(args.results) / "analysis_per_ctype.csv"):
         metric_values.update(variants(r["value"]))
+    camera_metrics = [metrics for _, metrics in camera_cases]
+    camera_metrics.extend(tuned_test["no_demo_training_sources_subset"].values())
+    for metrics in camera_metrics:
+        for field in ("roc_auc", "pr_auc", "f1", "eer", "fnr_at_fpr_1pct", "fpr_at_fnr_10pct"):
+            metric_values.update(variants(metrics[field]))
     for fname in ("feature_importance_raw.csv", "feature_importance_controlled.csv"):
         fpath = Path(args.results) / fname
         if fpath.exists():
@@ -158,7 +205,7 @@ def main() -> None:
                         metric_values.update(variants(float(r["importance"])))
                     except (TypeError, ValueError):
                         pass
-    report = docs["отчёт"]
+    report = docs.get("отчёт", "")
     candidates = set(re.findall(r"\d[,\d]*,\d{3,4}\b", report))
     numeric = []
     for c in metric_values:
@@ -178,6 +225,8 @@ def main() -> None:
           f"{len(unknown)}")
     if unknown:
         print("  ", ", ".join(sorted(unknown)[:20]))
+    if missing or unknown:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

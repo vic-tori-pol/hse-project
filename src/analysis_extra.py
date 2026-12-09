@@ -86,15 +86,12 @@ def main() -> None:
     args = ap.parse_args()
 
     out = Path(args.out)
+    (out / "figures").mkdir(parents=True, exist_ok=True)
     rows = splits.load_index(args.index)
     for r in rows:
         r["label"] = int(r["label"])
     _, _, te = splits.group_split(rows, seed=args.seed)
     test_idx = list(te)
-
-    thr = thresholds_from_csv(Path(args.results) / "metrics.csv")
-    thr.update({k: v for k, v in thresholds_from_csv(Path(args.cnn_results) / "metrics.csv").items()
-                if k not in thr})
 
     pc_rows, ct_rows = [], []
     models = [
@@ -106,7 +103,13 @@ def main() -> None:
             print(f"[skip] нет файла {pfile}")
             continue
         prob = np.load(pfile)
-        t = thr.get(label, 0.5)
+        expected = np.array([rows[i]["label"] for i in test_idx])
+        labels_file = pfile.with_name(pfile.name.replace("probs_", "ytest_", 1))
+        if prob.shape != expected.shape or not np.array_equal(np.load(labels_file), expected):
+            raise ValueError(f"Предсказания {pfile} не соответствуют разбиению индекса")
+        t = thresholds_from_csv(pfile.parent / "metrics.csv").get(label)
+        if t is None:
+            raise ValueError(f"Нет порога P2 для {label} в {pfile.parent / 'metrics.csv'}")
         pc_rows += per_country(rows, test_idx, prob, t, label)
         ct_rows += per_ctype(rows, test_idx, prob, t, label)
 

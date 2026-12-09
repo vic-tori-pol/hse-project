@@ -24,9 +24,9 @@ def convert(src: Path, dst: Path, size: int = SIZE, quality: int = QUALITY) -> i
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", default="данные/index.csv")
-    ap.add_argument("--clips", default="данные/clips_subset/manifest.csv")
-    ap.add_argument("--out", default="данные/controlled")
+    ap.add_argument("--index", default="data/index.csv")
+    ap.add_argument("--clips", default="data/clips_subset/manifest.csv")
+    ap.add_argument("--out", default="data/controlled")
     ap.add_argument("--size", type=int, default=SIZE)
     ap.add_argument("--quality", type=int, default=QUALITY)
     args = ap.parse_args()
@@ -36,12 +36,13 @@ def main() -> None:
     # --- шаблоны ---
     with open(args.index, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
+    if not rows:
+        raise SystemExit(f"Пустой индекс: {args.index}")
     man_rows = []
     for r in rows:
         src = Path(r["path"])
         dst = out / "templates" / r["label_name"] / src.name
-        if not dst.exists():
-            convert(src, dst, args.size, args.quality)
+        convert(src, dst, args.size, args.quality)
         man_rows.append({
             "path": str(dst), "label": r["label"], "label_name": r["label_name"],
             "country": r["country"], "doctype": r.get("doctype", ""), "ctype": r["ctype"],
@@ -58,15 +59,18 @@ def main() -> None:
     if Path(args.clips).exists():
         with open(args.clips, newline="", encoding="utf-8") as f:
             crows = list(csv.DictReader(f))
+        if not crows:
+            raise SystemExit(f"Пустой манифест: {args.clips}")
         cm = []
         for r in crows:
             src = Path(r["path"])
             dst = out / "clips" / r["label_name"] / src.name
-            if not dst.exists():
-                convert(src, dst, args.size, args.quality)
+            convert(src, dst, args.size, args.quality)
             cm.append({
                 "path": str(dst), "label": r["label"], "label_name": r["label_name"],
                 "country": r["country"], "doc_id": r["doc_id"], "domain": "camera",
+                "group_id": r.get("group_id") or r["doc_id"],
+                "src": r.get("src", ""), "second_src": r.get("second_src", ""),
             })
         with (out / "manifest_clips.csv").open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=list(cm[0].keys()))

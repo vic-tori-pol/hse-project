@@ -30,7 +30,7 @@ echo "== 2. Данные (открытые, CC BY-SA) =="
     --classes reals fakes --frames-per-doc 3 --threads 16 --with-annotations
 
 echo "== 3. Производные наборы =="
-.venv/bin/python src/build_index.py --root data/templates/templates --out data/index.csv
+.venv/bin/python src/build_index.py --root data/templates --out data/index.csv
 .venv/bin/python src/build_controlled.py --index data/index.csv \
     --clips data/clips_subset/manifest.csv --out data/controlled
 .venv/bin/python src/build_aligned_camera.py --clips data/clips_subset --out data/aligned_camera
